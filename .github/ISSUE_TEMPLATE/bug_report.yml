@@ -1,0 +1,22 @@
+name: 不具合の報告 / Bug report
+description: Calibre の metadata.db や OPDS の目録を読んだときの不具合を報告します。 / Report a problem reading a Calibre metadata.db or an OPDS catalog.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        脆弱性は、この Issue には書かず、GitHub の非公開の報告から送ってください。 / Do not describe a vulnerability here; report it privately through GitHub.
+        添付したファイルは誰でも見られるので、自分で作ったものなど、公開してよいものだけを添付し、自分のライブラリの `metadata.db` や購入した本の情報は添付しないでください。 / Attached files are public, so attach only files that may be shared.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 起きたこと / What happened
+      description: クレートで読んだ `metadata.db` か OPDS の目録と、起きたことと、期待したことを書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 環境 / Environment
+      description: 確認したコミット、OS、Rust の版を書いてください。

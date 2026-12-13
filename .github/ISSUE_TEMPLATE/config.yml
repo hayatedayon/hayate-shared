@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 脆弱性の報告 / Report a vulnerability
+    url: https://github.com/hayatedayon/hayate-shared/security/advisories/new
+    about: 脆弱性は、公開の Issue には書かず、GitHub の非公開の報告から送ってください。

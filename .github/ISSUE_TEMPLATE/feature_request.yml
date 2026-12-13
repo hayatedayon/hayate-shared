@@ -1,0 +1,12 @@
+name: 機能の要望 / Feature request
+description: 読める形式や、返す情報についての要望を出します。 / Request support for a format or for more information in the results.
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: request
+    attributes:
+      label: 要望 / Request
+      description: どんなときに困り、どうなってほしいかを書いてください。
+    validations:
+      required: true
