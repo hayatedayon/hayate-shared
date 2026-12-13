@@ -102,6 +102,57 @@ jobs:
           command: check ${{ matrix.checks }}
           arguments: --all-features
 
+  # 秘密情報 (API キー・トークンなど) が、履歴にも今の作業ツリーにも入っていないか。道具は
+  # betterleaks (tools/install-ci-tools.sh が、版を固定して公式のリリースから SHA-256 を
+  # 照合して入れる。第三者の Action は使わない)。履歴の全体を調べるので fetch-depth: 0。
+  # 出力は値を隠す (--redact)。
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install betterleaks
+        run: tools/install-ci-tools.sh betterleaks
+
+      - name: Scan the history
+        run: .tools/bin/betterleaks git --no-banner --no-color --redact --config .betterleaks.toml --log-opts=--all .
+
+      - name: Scan the working tree
+        run: .tools/bin/betterleaks dir --no-banner --no-color --redact --config .betterleaks.toml .
+
+  # ワークフローの文法と式 (actionlint。shellcheck で run の中のシェルも)、セキュリティ
+  # (zizmor。権限・式の注入・Action の固定)。道具は secrets と同じく、版を固定して公式の
+  # リリースから入れる。zizmor は GitHub に問い合わせる検査 (固定したコミットが本物か、版の
+  # コメントが合っているか) も動かすので、読み取りだけのトークンを渡す。
+  workflows:
+    name: Workflow lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install actionlint, shellcheck and zizmor
+        run: tools/install-ci-tools.sh actionlint shellcheck zizmor
+
+      - name: actionlint
+        run: .tools/bin/actionlint -color=false -shellcheck .tools/bin/shellcheck
+
+      - name: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .tools/bin/zizmor --no-progress .
+
   # ブランチの保護のための、ただ 1 つの必須の検査。
   ci-success:
     name: CI success
@@ -110,6 +161,8 @@ jobs:
       - lint
       - test
       - dependencies
+      - secrets
+      - workflows
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
