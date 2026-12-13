@@ -41,7 +41,7 @@ hayate-opds = { git = "https://github.com/hayatedayon/hayate-shared", rev = "<ma
 
 ### 2. 文書を更新する
 
-構成、開発コマンド、CI のジョブが変わったら、`README.md` と `AGENTS.md` を更新します。
+構成、開発コマンド、CI のジョブが変わったら、`README.md`・`README.en.md`・`CONTRIBUTING.md`・`AGENTS.md` を更新します。
 
 ### 3. 版を上げる
 
@@ -64,7 +64,7 @@ PR のタイトルはマージコミットの件名と同じにし、本文に�
 
 メンテナーの確認を取ってから、`gh pr merge --merge --subject "<マージコミットの件名>" --body-file …` でマージコミットを作り、`main` に入れます。
 squash や rebase ではマージせず、マージ後は `main` の CI が通ることを確かめます。
-非公開の間は、GitHub の制限で `main` の保護と自動マージが使えないため、マージの前に、人が `CI success` を確かめる決まりです。
+`main` は、`CI success` が通らないとマージできないよう保護されているので、マージの前に、PR で `CI success` が通っていることを確かめます。
 
 ### 7. 使う側で `rev` を上げる
 
@@ -117,8 +117,8 @@ squash や rebase ではマージせず、マージ後は `main` の CI が通�
 ## Dependabot の PR
 
 - Dependabot は毎週月曜の 9 時（JST）に、`.github/dependabot.yml` にある依存の種類（Cargo と GitHub Actions）ごとに minor と patch の更新を 1 つの PR にまとめて開き、公開から 7 日たった版だけを提案します。
-- 非公開の間は、自動マージの設定（`dependabot-auto-merge.yml`）は置かず、人が `CI success` を確かめて PR をマージします。
-- 人がマージするときのマージコミットは、件名を PR のタイトル（Dependabot が作る英語の `build(deps): …`）にし、本文は空にします。
+- minor と patch の PR には、自動マージの設定（`dependabot-auto-merge.yml`）が自動マージを有効にし、`CI success` が通ると GitHub がマージします。
+- 自動マージでも人がマージするときでも、マージコミットは件名を PR のタイトル（Dependabot が作る英語の `build(deps): …`）にし、本文は空にします。
 - 人が Dependabot のブランチに足すコミットは、ほかのコミットと同じ決まりで書きます。
 - CI が落ちた PR は、人が原因を調べてから、マージするかを決めます。
 - メジャー更新などの確認が要る更新は、依存の種類ごとに、名前が `-review` で終わるグループの 1 つの PR にまとめて届き、そのままではマージしません。
@@ -126,10 +126,10 @@ squash や rebase ではマージせず、マージ後は `main` の CI が通�
 - 更新ごとに PR を立てると、そのたびに CI がまるごと動くので、依存の種類ごとにまとめます。
 - セキュリティの修正を含む更新は、毎週のまとめの PR を待たずに入れ、版 `X.Y.Z` の Z を上げます。
 
-## 公開するとき
+## 公開に合わせて足したもの
 
-- 今は置いていない `README.en.md`・`CONTRIBUTING.md`・`SECURITY.md`・`TRADEMARKS.md`・`.github/CODEOWNERS`・Issue と PR のひな形は、公開するときに足します。
-- 公開したら、`main` の保護と必須の検査（`CI success`）を有効にし、Dependabot の自動マージの設定と Dependency review のジョブを足すかを決めます。
+- 公開したときに、`README.en.md`・`CONTRIBUTING.md`・`SECURITY.md`・`TRADEMARKS.md`・`.github/CODEOWNERS`・Issue と PR のひな形を足しました。
+- 公開したあと、`main` の保護と必須の検査（`CI success`）を有効にし、Dependabot の自動マージの設定（`dependabot-auto-merge.yml`）と Dependency review のジョブを足しました。
 
 ## 規則の置き場所
 

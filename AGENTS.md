@@ -1,7 +1,7 @@
 # AGENTS.md（hayate-shared）
 
 hayate-shared は、Hayate Reader と Hayate Library が共有する部品を、Rust のクレートとして置くリポジトリである。
-今は非公開だが、公開する予定で、クレートは crates.io に出さない。
+公開しているが、クレートは crates.io に出さない。
 Reader と Library は、`main` のコミットを git の `rev` で固定して取るので、ここで変えたものは、使う側が `rev` を上げたときに届く。
 このファイルはエージェント向けの要点だけで、このリポジトリの説明は [README.md](README.md) に、変更の入れ方と版の上げ方は [docs/RELEASING.md](docs/RELEASING.md) にある。
 
@@ -15,7 +15,8 @@ Reader と Library は、`main` のコミットを git の `rev` で固定して
 | `deny.toml` | cargo-deny の設定（勧告・ライセンス・取得元） |
 | `tools/install-ci-tools.sh` | CI の検査のツール（betterleaks・actionlint・shellcheck・zizmor）を、版を固定して入れる |
 | `.betterleaks.toml` | 秘密情報の検査の設定 |
-| `.github/` | CI（`workflows/ci.yml`）と Dependabot（`dependabot.yml`）の設定 |
+| `.github/` | CI（`workflows/ci.yml`）・Dependabot（`dependabot.yml`）とその自動マージ（`workflows/dependabot-auto-merge.yml`）の設定、`CODEOWNERS`、Issue と PR のひな形 |
+| `README.en.md`・`CONTRIBUTING.md`・`SECURITY.md`・`TRADEMARKS.md` | 公開向けの文書（英語の README、参加の手引き、脆弱性の報告の方法、名称の扱い） |
 | `docs/RELEASING.md` | 変更の入れ方と版の上げ方 |
 
 ## コマンド
@@ -32,7 +33,7 @@ cargo deny check                                        # --all-features でも
 - clippy は 1.96 に入っていないので stable で動かし、ビルドとテストは最低の Rust の版（1.96）で動かす。
 - 検査のツール（betterleaks・actionlint・shellcheck・zizmor）は `tools/install-ci-tools.sh` が、版を固定して公式のリリースから入れて SHA-256 を照合するので、上げるときは版・資産の名前・SHA-256 を一緒に直す。
 - GitHub Actions は commit SHA で固定し、`dtolnay/rust-toolchain` だけは、タグが無く `@stable` のブランチは書き換えられるので、その `master` ブランチのコミットで固定して `toolchain:` を入力で渡す。
-- 依存の更新は Dependabot が毎週 PR で届け、非公開の間は自動ではマージされないので、人が `CI success` を確かめてマージする（[docs/RELEASING.md](docs/RELEASING.md) の「Dependabot の PR」）。
+- 依存の更新は Dependabot が毎週 PR で届け、minor と patch は `CI success` が通ると自動でマージされ、名前が `-review` で終わるグループなどの確認が要るものは、人が確かめて上げる（[docs/RELEASING.md](docs/RELEASING.md) の「Dependabot の PR」）。
 - `target/`（Cargo のビルドの成果物）と `.tools/`（`tools/install-ci-tools.sh` が入れる検査ツール）は手で編集せず、Git に入れない。
 
 ## 必ず守ること
@@ -50,7 +51,7 @@ cargo deny check                                        # --all-features でも
 - 最低の Rust の版は 1.96 で、`Cargo.toml` の `rust-version`・CI の Test ジョブ・README・このファイルで同じ値にそろえ、上げるのは依存の更新に必要になったときだけで、必要な最小の値にする。
 - 依存を足すときは `cargo deny check` と `cargo deny --all-features check` を通し、`deny.toml` のライセンスの許可は MIT のバイナリの中で再配布できるものだけにして広げず、強いコピーレフトや OSI でないライセンスの依存は足さない。
 - 依存を足した理由は、`Cargo.toml` のコメントに書く。
-- 公開する予定のリポジトリなので、コード・コメント・文書・コミットメッセージ・PR に、リポジトリの外にある非公開の記録への言及（番号を含む）と、個人の情報を書かない。
+- 公開リポジトリなので、コード・コメント・文書・コミットメッセージ・PR に、リポジトリの外にある非公開の記録への言及（番号を含む）と、個人の情報を書かない。
 - 作業の前からあるファイルやディレクトリを消したり上書きしたりせず、自分が作ったと確かめられるものだけを片付ける。
 - `.yomiyasu/` と `*.tsuzuri/` は消さず、動かさず、`rm -rf` と `git clean` を使う前には、対象の中身を確かめる。
 
