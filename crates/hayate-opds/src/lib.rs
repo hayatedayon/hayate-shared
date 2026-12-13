@@ -1,6 +1,7 @@
 //! OPDS catalogue parsing: a catalogue document handed over as bytes. Nothing is ever fetched.
 
 mod entities;
+mod guard;
 mod json;
 
 /// Caps for untrusted catalogue documents.
@@ -66,102 +67,104 @@ fn attr(e: &quick_xml::events::BytesStart, key: &str) -> Option<String> {
 /// hrefs are returned as written; resolving or fetching them is
 /// the host's job — this core does no network access.
 pub fn parse_opds_catalog(bytes: &[u8]) -> Result<OpdsCatalog, String> {
-    if bytes.len() > MAX_OPDS_BYTES {
-        return Err("opds catalog too large".to_string());
-    }
-    // OPDS 2.0 feeds are JSON; OPDS 1.x feeds are Atom XML.
-    if bytes.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'{') {
-        return parse_opds2_catalog(bytes);
-    }
-    let text = String::from_utf8_lossy(bytes);
-    let mut reader = quick_xml::Reader::from_str(&text);
-    reader.config_mut().trim_text(false);
-    let mut catalog = OpdsCatalog::default();
-    let mut entry: Option<OpdsEntry> = None;
-    let mut in_author = false;
-    // (element local name, accumulated text)
-    let mut capture: Option<(String, String)> = None;
-    loop {
-        match reader.read_event() {
-            Ok(quick_xml::events::Event::Start(e)) => {
-                let name = local_name(e.name().as_ref());
-                match name.as_str() {
-                    "entry" => {
-                        if catalog.entries.len() >= MAX_OPDS_ENTRIES {
-                            return Err("opds entry count".to_string());
+    crate::guard::guard_string(|| {
+        if bytes.len() > MAX_OPDS_BYTES {
+            return Err("opds catalog too large".to_string());
+        }
+        // OPDS 2.0 feeds are JSON; OPDS 1.x feeds are Atom XML.
+        if bytes.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'{') {
+            return parse_opds2_catalog(bytes);
+        }
+        let text = String::from_utf8_lossy(bytes);
+        let mut reader = quick_xml::Reader::from_str(&text);
+        reader.config_mut().trim_text(false);
+        let mut catalog = OpdsCatalog::default();
+        let mut entry: Option<OpdsEntry> = None;
+        let mut in_author = false;
+        // (element local name, accumulated text)
+        let mut capture: Option<(String, String)> = None;
+        loop {
+            match reader.read_event() {
+                Ok(quick_xml::events::Event::Start(e)) => {
+                    let name = local_name(e.name().as_ref());
+                    match name.as_str() {
+                        "entry" => {
+                            if catalog.entries.len() >= MAX_OPDS_ENTRIES {
+                                return Err("opds entry count".to_string());
+                            }
+                            entry = Some(OpdsEntry::default());
                         }
-                        entry = Some(OpdsEntry::default());
+                        "author" => in_author = true,
+                        "link" => push_link(&mut catalog, &mut entry, &e),
+                        "category" => {
+                            if let (Some(en), Some(term)) = (&mut entry, attr(&e, "term")) {
+                                if en.categories.len() < 256 {
+                                    en.categories.push(term);
+                                }
+                            }
+                        }
+                        _ => capture = Some((name, String::new())),
                     }
-                    "author" => in_author = true,
-                    "link" => push_link(&mut catalog, &mut entry, &e),
-                    "category" => {
+                }
+                Ok(quick_xml::events::Event::Empty(e)) => {
+                    let name = local_name(e.name().as_ref());
+                    if name == "link" {
+                        push_link(&mut catalog, &mut entry, &e);
+                    } else if name == "category" {
                         if let (Some(en), Some(term)) = (&mut entry, attr(&e, "term")) {
                             if en.categories.len() < 256 {
                                 en.categories.push(term);
                             }
                         }
                     }
-                    _ => capture = Some((name, String::new())),
                 }
-            }
-            Ok(quick_xml::events::Event::Empty(e)) => {
-                let name = local_name(e.name().as_ref());
-                if name == "link" {
-                    push_link(&mut catalog, &mut entry, &e);
-                } else if name == "category" {
-                    if let (Some(en), Some(term)) = (&mut entry, attr(&e, "term")) {
-                        if en.categories.len() < 256 {
-                            en.categories.push(term);
+                Ok(quick_xml::events::Event::Text(t)) => {
+                    if let Some((_, buf)) = &mut capture {
+                        if buf.len() < MAX_FIELD_CHARS * 4 {
+                            buf.push_str(&crate::entities::decode_entities(&t));
                         }
                     }
                 }
-            }
-            Ok(quick_xml::events::Event::Text(t)) => {
-                if let Some((_, buf)) = &mut capture {
-                    if buf.len() < MAX_FIELD_CHARS * 4 {
-                        buf.push_str(&crate::entities::decode_entities(&t));
+                Ok(quick_xml::events::Event::GeneralRef(t)) => {
+                    if let Some((_, buf)) = &mut capture {
+                        buf.push_str(&crate::entities::decode_entities(&format!("&{};", &*t)));
                     }
                 }
-            }
-            Ok(quick_xml::events::Event::GeneralRef(t)) => {
-                if let Some((_, buf)) = &mut capture {
-                    buf.push_str(&crate::entities::decode_entities(&format!("&{};", &*t)));
-                }
-            }
-            Ok(quick_xml::events::Event::CData(t)) => {
-                if let Some((_, buf)) = &mut capture {
-                    if buf.len() < MAX_FIELD_CHARS * 4 {
-                        buf.push_str(&t);
+                Ok(quick_xml::events::Event::CData(t)) => {
+                    if let Some((_, buf)) = &mut capture {
+                        if buf.len() < MAX_FIELD_CHARS * 4 {
+                            buf.push_str(&t);
+                        }
                     }
                 }
-            }
-            Ok(quick_xml::events::Event::End(e)) => {
-                let name = local_name(e.name().as_ref());
-                if name == "entry" {
-                    if let Some(en) = entry.take() {
-                        catalog.entries.push(en);
+                Ok(quick_xml::events::Event::End(e)) => {
+                    let name = local_name(e.name().as_ref());
+                    if name == "entry" {
+                        if let Some(en) = entry.take() {
+                            catalog.entries.push(en);
+                        }
+                        capture = None;
+                        continue;
                     }
-                    capture = None;
-                    continue;
-                }
-                if name == "author" {
-                    in_author = false;
-                }
-                if let Some((cap_name, buf)) = capture.take() {
-                    if cap_name == name {
-                        let value: String = buf.trim().chars().take(MAX_FIELD_CHARS).collect();
-                        assign_field(&mut catalog, &mut entry, in_author, &name, value);
-                    } else {
-                        capture = Some((cap_name, buf));
+                    if name == "author" {
+                        in_author = false;
+                    }
+                    if let Some((cap_name, buf)) = capture.take() {
+                        if cap_name == name {
+                            let value: String = buf.trim().chars().take(MAX_FIELD_CHARS).collect();
+                            assign_field(&mut catalog, &mut entry, in_author, &name, value);
+                        } else {
+                            capture = Some((cap_name, buf));
+                        }
                     }
                 }
+                Ok(quick_xml::events::Event::Eof) => break,
+                Err(err) => return Err(format!("opds xml: {err}")),
+                _ => {}
             }
-            Ok(quick_xml::events::Event::Eof) => break,
-            Err(err) => return Err(format!("opds xml: {err}")),
-            _ => {}
         }
-    }
-    Ok(catalog)
+        Ok(catalog)
+    })
 }
 
 fn push_link(
@@ -248,88 +251,90 @@ fn assign_field(
 /// cover and thumbnail links keep their roles. Nothing is
 /// fetched.
 pub fn parse_opds2_catalog(bytes: &[u8]) -> Result<OpdsCatalog, String> {
-    if bytes.len() > MAX_OPDS_BYTES {
-        return Err("opds catalog too large".to_string());
-    }
-    let root = crate::json::parse_json(bytes)?;
-    let mut catalog = OpdsCatalog::default();
-    if let Some(metadata) = root.get("metadata") {
-        catalog.title = metadata
-            .get("title")
-            .and_then(|v| v.as_text())
-            .unwrap_or_default();
-        catalog.id = metadata
-            .get("identifier")
-            .and_then(|v| v.as_text())
-            .unwrap_or_default();
-        catalog.updated = metadata.get("modified").and_then(|v| v.as_text());
-        catalog.total_results = metadata.get("numberOfItems").and_then(|v| match v {
-            crate::json::Json::Num(n) if *n >= 0.0 => Some(*n as u64),
-            _ => None,
-        });
-    }
-    for link in root.get("links").map(|v| v.as_arr()).unwrap_or(&[]) {
-        if let Some(link) = opds2_link(link) {
-            if catalog.links.len() < 1024 {
-                catalog.links.push(link);
-            }
+    crate::guard::guard_string(|| {
+        if bytes.len() > MAX_OPDS_BYTES {
+            return Err("opds catalog too large".to_string());
         }
-    }
-    fn push_publications(
-        items: &[crate::json::Json],
-        catalog: &mut OpdsCatalog,
-    ) -> Result<(), String> {
-        for item in items {
-            if catalog.entries.len() >= MAX_OPDS_ENTRIES {
-                return Err("opds entry count".to_string());
-            }
-            catalog.entries.push(opds2_publication(item));
+        let root = crate::json::parse_json(bytes)?;
+        let mut catalog = OpdsCatalog::default();
+        if let Some(metadata) = root.get("metadata") {
+            catalog.title = metadata
+                .get("title")
+                .and_then(|v| v.as_text())
+                .unwrap_or_default();
+            catalog.id = metadata
+                .get("identifier")
+                .and_then(|v| v.as_text())
+                .unwrap_or_default();
+            catalog.updated = metadata.get("modified").and_then(|v| v.as_text());
+            catalog.total_results = metadata.get("numberOfItems").and_then(|v| match v {
+                crate::json::Json::Num(n) if *n >= 0.0 => Some(*n as u64),
+                _ => None,
+            });
         }
-        Ok(())
-    }
-    fn push_navigation(
-        items: &[crate::json::Json],
-        catalog: &mut OpdsCatalog,
-    ) -> Result<(), String> {
-        for item in items {
-            if catalog.entries.len() >= MAX_OPDS_ENTRIES {
-                return Err("opds entry count".to_string());
-            }
-            if let Some(link) = opds2_link(item) {
-                catalog.entries.push(OpdsEntry {
-                    title: link.title.clone().unwrap_or_default(),
-                    navigation: Some(link.href),
-                    ..OpdsEntry::default()
-                });
-            }
-        }
-        Ok(())
-    }
-    if let Some(items) = root.get("publications") {
-        push_publications(items.as_arr(), &mut catalog)?;
-    }
-    if let Some(items) = root.get("navigation") {
-        push_navigation(items.as_arr(), &mut catalog)?;
-    }
-    for group in root.get("groups").map(|v| v.as_arr()).unwrap_or(&[]) {
-        if let Some(items) = group.get("publications") {
-            push_publications(items.as_arr(), &mut catalog)?;
-        }
-        if let Some(items) = group.get("navigation") {
-            push_navigation(items.as_arr(), &mut catalog)?;
-        }
-    }
-    // Facet links are catalogue-level navigation aids.
-    for facet in root.get("facets").map(|v| v.as_arr()).unwrap_or(&[]) {
-        for link in facet.get("links").map(|v| v.as_arr()).unwrap_or(&[]) {
+        for link in root.get("links").map(|v| v.as_arr()).unwrap_or(&[]) {
             if let Some(link) = opds2_link(link) {
                 if catalog.links.len() < 1024 {
                     catalog.links.push(link);
                 }
             }
         }
-    }
-    Ok(catalog)
+        fn push_publications(
+            items: &[crate::json::Json],
+            catalog: &mut OpdsCatalog,
+        ) -> Result<(), String> {
+            for item in items {
+                if catalog.entries.len() >= MAX_OPDS_ENTRIES {
+                    return Err("opds entry count".to_string());
+                }
+                catalog.entries.push(opds2_publication(item));
+            }
+            Ok(())
+        }
+        fn push_navigation(
+            items: &[crate::json::Json],
+            catalog: &mut OpdsCatalog,
+        ) -> Result<(), String> {
+            for item in items {
+                if catalog.entries.len() >= MAX_OPDS_ENTRIES {
+                    return Err("opds entry count".to_string());
+                }
+                if let Some(link) = opds2_link(item) {
+                    catalog.entries.push(OpdsEntry {
+                        title: link.title.clone().unwrap_or_default(),
+                        navigation: Some(link.href),
+                        ..OpdsEntry::default()
+                    });
+                }
+            }
+            Ok(())
+        }
+        if let Some(items) = root.get("publications") {
+            push_publications(items.as_arr(), &mut catalog)?;
+        }
+        if let Some(items) = root.get("navigation") {
+            push_navigation(items.as_arr(), &mut catalog)?;
+        }
+        for group in root.get("groups").map(|v| v.as_arr()).unwrap_or(&[]) {
+            if let Some(items) = group.get("publications") {
+                push_publications(items.as_arr(), &mut catalog)?;
+            }
+            if let Some(items) = group.get("navigation") {
+                push_navigation(items.as_arr(), &mut catalog)?;
+            }
+        }
+        // Facet links are catalogue-level navigation aids.
+        for facet in root.get("facets").map(|v| v.as_arr()).unwrap_or(&[]) {
+            for link in facet.get("links").map(|v| v.as_arr()).unwrap_or(&[]) {
+                if let Some(link) = opds2_link(link) {
+                    if catalog.links.len() < 1024 {
+                        catalog.links.push(link);
+                    }
+                }
+            }
+        }
+        Ok(catalog)
+    })
 }
 
 fn opds2_link(link: &crate::json::Json) -> Option<OpdsLink> {
@@ -500,5 +505,25 @@ mod tests {
         // Broken input errors, never panics.
         assert!(parse_opds_catalog(b"<feed><entry>").is_ok());
         assert!(parse_opds_catalog(&vec![b'x'; MAX_OPDS_BYTES + 1]).is_err());
+    }
+
+    /// 公開の入口の本体が、守りの入口（`guard_string`）から始まっていること。
+    /// 入口を足したら、ここに加えて同じ入口を通す。
+    #[test]
+    fn public_entry_points_start_inside_the_guard() {
+        let source = include_str!("lib.rs");
+        for name in ["parse_opds_catalog", "parse_opds2_catalog"] {
+            let head = format!("pub fn {name}(");
+            let at = source
+                .find(&head)
+                .unwrap_or_else(|| panic!("{name} がない"));
+            let body = &source[at..];
+            let open = body.find(" {\n").expect(name);
+            let after = body[open..].lines().nth(1).unwrap_or("");
+            assert!(
+                after.trim_start().starts_with("crate::guard::guard_string"),
+                "{name} の本体が守りの入口から始まっていない: {after:?}"
+            );
+        }
     }
 }
