@@ -153,6 +153,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: .tools/bin/zizmor --no-progress .
 
+  dependency-review:
+    name: Dependency review
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
   # ブランチの保護のための、ただ 1 つの必須の検査。
   ci-success:
     name: CI success
@@ -163,6 +175,7 @@ jobs:
       - dependencies
       - secrets
       - workflows
+      - dependency-review
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
