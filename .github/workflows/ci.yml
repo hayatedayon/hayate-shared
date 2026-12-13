@@ -74,6 +74,34 @@ jobs:
       - name: Tests
         run: cargo test --workspace --locked
 
+  dependencies:
+    name: Dependencies (${{ matrix.checks }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - checks: advisories
+          - checks: bans licenses sources
+    # 新しい勧告はここで何も変えなくても出てくるので、関係の無いプルリクエストを止めずに
+    # 警告にする。ライセンスと取得元は通らなければならない。
+    continue-on-error: ${{ matrix.checks == 'advisories' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # feature を外した組では、feature で入る依存の勧告・ライセンスも見えなくなるので、
+      # すべての feature で調べる。
+      - name: cargo-deny
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check ${{ matrix.checks }}
+          arguments: --all-features
+
   # ブランチの保護のための、ただ 1 つの必須の検査。
   ci-success:
     name: CI success
@@ -81,10 +109,39 @@ jobs:
     needs:
       - lint
       - test
+      - dependencies
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      # 同じ実行のジョブの一覧を読むため。このジョブにだけ付ける。
+      actions: read
 
     steps:
       - name: Fail if a required job failed
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
+
+      # マトリクスのジョブ (dependencies) は、一部が cancelled でも needs.dependencies.result に
+      # 出ないことがある。needs の結果だけを信じず、同じ実行のジョブを 1 つずつ見る。skipped
+      # (Dependency review など) と、まだ終わっていない自分は失敗にしない。
+      - name: Fail if any job in this run did not succeed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" --jq '.jobs[]' | jq -s '.')
+          bad=$(jq -r '
+            (map(select(.status == "in_progress" and (.name | test("(^| / )CI success$")))) | first.name // "CI success") as $me
+            | ($me | sub("CI success$"; "")) as $prefix
+            | map(select(.name != $me and (.name | startswith($prefix))
+                and (.conclusion | IN("failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale"))))
+            | .[] | "\(.name): \(.conclusion)"
+          ' <<<"$jobs")
+          if [ -n "$bad" ]; then
+            while IFS= read -r line; do echo "::error::$line"; done <<<"$bad"
+            exit 1
+          fi
