@@ -9,3 +9,7 @@ license = "MIT"
 repository = "https://github.com/hayatedayon/hayate-shared"
 # Hayate Kumihan と同じ最低の版にそろえる。
 rust-version = "1.96"
+
+[workspace.dependencies]
+# Hayate Kumihan と同じ版。OPDS 1.x（Atom）の解析に使う。
+quick-xml = "0.42"

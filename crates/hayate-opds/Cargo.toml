@@ -1,0 +1,13 @@
+[package]
+name = "hayate-opds"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Parser for OPDS catalogues (1.x Atom XML and 2.0 JSON) handed over as bytes, without network access"
+license.workspace = true
+repository.workspace = true
+# Hayate Reader と Hayate Library が使う非公開の部品。crates.io には出さない。
+publish = false
+
+[dependencies]
+quick-xml.workspace = true
