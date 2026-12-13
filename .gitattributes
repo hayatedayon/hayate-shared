@@ -1,0 +1,5 @@
+# テキストは、どの OS のどの Git の設定でも LF で取り出し、LF でコミットする
+# (.editorconfig と同じ)。Git for Windows の既定 (core.autocrlf=true) では CRLF で
+# 取り出され、テストの入力を include_str! で埋め込んだり中身を比べたりすると、OS によって
+# 結果が変わる。バイナリのファイルは Git が中身から見分ける。
+* text=auto eol=lf
