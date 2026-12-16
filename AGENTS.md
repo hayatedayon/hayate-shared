@@ -17,6 +17,7 @@ Reader と Library は、`main` のコミットを git の `rev` で固定して
 | `.betterleaks.toml` | 秘密情報の検査の設定 |
 | `.github/` | CI（`workflows/ci.yml`）・Dependabot（`dependabot.yml`）とその自動マージ（`workflows/dependabot-auto-merge.yml`）の設定、`CODEOWNERS`、Issue と PR のひな形 |
 | `README.en.md`・`CONTRIBUTING.md`・`SECURITY.md`・`TRADEMARKS.md` | 公開向けの文書（英語の README、参加の手引き、脆弱性の報告の方法、名称の扱い） |
+| `landing/` | Hayate シリーズの紹介ページに載せるシリーズの欄の元で、一覧（`series.json`）と印（`marks/`）と、それらから HTML と CSS を組む `series.py` と、写しを配る `sync.py` と、そのテストを置く |
 | `docs/RELEASING.md` | 変更の入れ方と版の上げ方 |
 
 ## コマンド
@@ -31,6 +32,7 @@ cargo deny check                                        # --all-features でも
 
 - 変更したら、上のコマンドをすべて通す（CI と同じ検査である）。
 - clippy は 1.96 に入っていないので stable で動かし、ビルドとテストは最低の Rust の版（1.96）で動かす。
+- `landing/` を変えたら、`python3 landing/series.py --check` と `python3 -m unittest discover -s landing` を通す（CI の Landing ジョブと同じ検査である）。
 - 検査のツール（betterleaks・actionlint・shellcheck・zizmor）は `tools/install-ci-tools.sh` が、版を固定して公式のリリースから入れて SHA-256 を照合するので、上げるときは版・資産の名前・SHA-256 を一緒に直す。
 - GitHub Actions は commit SHA で固定し、`dtolnay/rust-toolchain` だけは、タグが無く `@stable` のブランチは書き換えられるので、その `master` ブランチのコミットで固定して `toolchain:` を入力で渡す。
 - 依存の更新は Dependabot が毎週 PR で届け、minor と patch は `CI success` が通ると自動でマージされ、名前が `-review` で終わるグループなどの確認が要るものは、人が確かめて上げる（[docs/RELEASING.md](docs/RELEASING.md) の「Dependabot の PR」）。
@@ -46,6 +48,8 @@ cargo deny check                                        # --all-features でも
 - クレートはネットワークに出ず、ファイルに書き込まない。
 - `hayate-opds` は渡されたバイト列だけを読み、`hayate-calibre` の `open_calibre_library` は渡されたディレクトリの `metadata.db` と `metadata.db-wal` だけを読む。
 - このリポジトリのコードに `unsafe` は無く、足さない。
+- `landing/marks/` の印と `series.json` の色は、ロゴの元のリポジトリの SVG と `colors.json` から取り出した値なので、このリポジトリで描き直さず、元が変わったときに取り出し直して、`--logos` で同じことを確かめる。
+- 一行の説明は、`|` もタグも入れない 1 文で、日本語は 40 字、英語は 70 字までにする（4 枚のカードの高さをそろえ、文節の途中で折り返さないため、`series.py --check` が止める）。
 - 公開している型と関数（`parse_calibre_library`・`open_calibre_library`・`parse_opds_catalog`・`parse_opds2_catalog` と、それらが返す型）を変えると、使う側が `rev` を上げたときに壊れるので、変えるときは版 `X.Y.Z` の Y を上げ、使う側の直し方を PR とマージコミットの本文に書く（[docs/RELEASING.md](docs/RELEASING.md) の「使う側が固定して取るコミット」）。
 - 各クレートの `Cargo.toml` の `publish = false` は外さず、新しいクレートにも付けて、crates.io に出さない。
 - 最低の Rust の版は 1.96 で、`Cargo.toml` の `rust-version`・CI の Test ジョブ・README・このファイルで同じ値にそろえ、上げるのは依存の更新に必要になったときだけで、必要な最小の値にする。

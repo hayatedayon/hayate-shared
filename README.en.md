@@ -12,6 +12,7 @@ There are two crates: `crates/hayate-calibre` and `crates/hayate-opds`.
 hayate-calibre reads book information from the `metadata.db` of a Calibre library, without native SQLite and without writing to the database.
 hayate-opds reads an OPDS catalog (1.x Atom and 2.0 JSON) handed over as bytes, and never touches the network.
 Both were copied from Hayate Kumihan at commit 6183479: hayate-calibre from `crates/kumihan/src/calibre.rs`, and hayate-opds from the OPDS part of `export.rs` and parts of `epub.rs` and `formats.rs`.
+Besides the crates, the source of the series section of the Hayate product pages is kept in `landing/`; its usage is in [landing/README.md](landing/README.md) (in Japanese).
 
 ## Development
 
@@ -34,3 +35,4 @@ The rules are in [CONTRIBUTING.md](CONTRIBUTING.md), and how to report a vulnera
 
 The code is available under the [MIT License](LICENSE).
 However, names such as "hayate-shared" and the crate names are not covered by the MIT License, so change them if you distribute a modified version (see [TRADEMARKS.md](TRADEMARKS.md) for details).
+Also, the mark images in `landing/marks/` are not covered by the MIT License; see [TRADEMARKS.md](TRADEMARKS.md) for how to use them.
