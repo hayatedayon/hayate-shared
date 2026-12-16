@@ -34,3 +34,4 @@ cargo test --workspace --locked
 
 コードは [MIT ライセンス](LICENSE)で使えます。
 ただし、「hayate-shared」などの名称とクレートの名前は MIT ライセンスの対象ではないので、改変したものを配布するときは変えてください（詳しくは [TRADEMARKS.md](TRADEMARKS.md)）。
+また、`landing/marks/` の印の画像は MIT ライセンスの対象ではないので、使い方は [TRADEMARKS.md](TRADEMARKS.md) を見てください。

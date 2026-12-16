@@ -35,3 +35,4 @@ The rules are in [CONTRIBUTING.md](CONTRIBUTING.md), and how to report a vulnera
 
 The code is available under the [MIT License](LICENSE).
 However, names such as "hayate-shared" and the crate names are not covered by the MIT License, so change them if you distribute a modified version (see [TRADEMARKS.md](TRADEMARKS.md) for details).
+Also, the mark images in `landing/marks/` are not covered by the MIT License; see [TRADEMARKS.md](TRADEMARKS.md) for how to use them.
