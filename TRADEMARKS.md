@@ -18,6 +18,10 @@ This policy does not narrow the rights the MIT License grants for the code; once
 
 This covers the name "hayate-shared" and names confusingly similar to it, and the crate names `hayate-calibre` and `hayate-opds`. "Hayate" is a common word and is not covered on its own; this policy does not object to other software whose names begin with "Hayate", and it only covers uses that could be mistaken for the official hayate-shared.
 
+`landing/marks/` の画像は Hayate シリーズのロゴの印で、それらを元にした画像と、それらに似た画像も含めて、MIT ライセンスの対象ではなく、著作権は hayatedayon が持ち、すべての権利を留保します。
+
+The images in `landing/marks/` are the marks of the Hayate series logos. They, together with images derived from them and images similar to them, are not covered by the MIT License; hayatedayon holds the copyright and reserves all rights.
+
 ## 許可なくしてよいこと / What you may do without asking
 
 公式のコミットを改変せずにそのまま再配布すること、開発や修正のためにこのリポジトリをフォークして公開すること、`hayate-calibre` や `hayate-opds` を依存として使うソフトウェアを作って配布すること、記事・紹介・リンクで名称やクレートの名前を使うこと、改変版の説明に「hayate-shared を元にしています」と事実を書くこと、自分で使うためにソースからビルドすることは、許可なくしてかまいません。

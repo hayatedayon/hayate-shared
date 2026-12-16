@@ -91,7 +91,7 @@ squash や rebase ではマージせず、マージ後は `main` の CI が通�
 | `chore(release)` | 版を上げる |
 | `chore` | クレートにも CI にも入らない設定（`.editorconfig`・`.gitattributes` など） |
 
-- scope は `calibre`・`opds`・`ci`・`deps` など変更の範囲を表し、範囲が広いときは省きます。
+- scope は `calibre`・`opds`・`landing`・`ci`・`deps` など変更の範囲を表し、範囲が広いときは省きます。
 - 件名は日本語の常体で「〜する」のように言い切る動詞で終え、句点は付けません（例 `fix(opds): 壊れた目録を読んでも落ちないようにする`）。
 - ただし Dependabot のコミットの件名は、Dependabot が作る英語です（「Dependabot の PR」）。
 - 本文は常体で、何が問題だったか（原因）、どう変えたか、何で確かめたか（テストの種類と件数）を書きます。
@@ -113,6 +113,12 @@ squash や rebase ではマージせず、マージ後は `main` の CI が通�
 | Codex | `Co-Authored-By: <モデル名> (Codex) <noreply@openai.com>` | `GPT-6.2-Sol` |
 | Antigravity | `Co-Authored-By: <モデル名> (Antigravity) <noreply@google.com>` | `Gemini 4 Neon` |
 | OpenCode | `Co-Authored-By: <モデル名> (OpenCode) <noreply@opencode.ai>` | `Qwen3.8-Flash-Next` |
+
+## 紹介ページのシリーズの欄（landing/）
+
+- `landing/` だけを変える PR は、クレートの公開する API にも結果にも触れないので版を上げず、コミットの scope は `landing` にします。
+- 写しは `main` に入っているコミットからだけ作り（`sync.py put` は、`origin/main` に入っていないコミットを断ります）、写しを入れるのは、使う側のリポジトリの PR で行います。
+- 一覧や CSS を変えると、写しを持つ紹介ページの見た目が、写しを入れ直したときに変わるので、PR とマージコミットの本文に、何が変わるかと、写しを入れ直す必要を書きます。
 
 ## Dependabot の PR
 
