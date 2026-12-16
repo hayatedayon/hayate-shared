@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -19,6 +21,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO_URL = "https://github.com/hayatedayon/hayate-shared"
 SOURCE_NAME = "SOURCE"
+REQUIRED = ("series.json", "series.py", "sync.py")  # SOURCE に必ず載るファイル（印は series.json の mark から求める）
+COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 
 
 def copy_files() -> list[str]:
@@ -32,6 +36,12 @@ def sha256(path: Path) -> str:
 
 def git(*args: str) -> str:
     return subprocess.run(["git", "-C", str(HERE), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def git_show(commit: str, rel: str) -> bytes:
+    """commit の中の landing/<rel> の中身。作業ツリーではなく、コミットの中身から写すために使う"""
+    prefix = git("rev-parse", "--show-prefix")
+    return subprocess.run(["git", "-C", str(HERE), "show", f"{commit}:{prefix}{rel}"], check=True, capture_output=True).stdout
 
 
 def render_source(commit: str, folder: Path) -> str:
@@ -71,13 +81,34 @@ def put(target: Path, allow_unmerged: bool) -> int:
     for f in copy_files():
         dest = target / f
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes((HERE / f).read_bytes())
+        dest.write_bytes(git_show(commit, f))  # 作業ツリーでなく、SOURCE に書くコミットの中身から写す
     for old in (target / "marks").glob("*.svg"):
         if f"marks/{old.name}" not in copy_files():
             print(f"元に無い印が写しにある（消さずに知らせる）: {old}")
-    (target / SOURCE_NAME).write_text(render_source(commit, HERE), encoding="utf-8")
+    (target / SOURCE_NAME).write_text(render_source(commit, target), encoding="utf-8")
     print(f"{len(copy_files())} ファイルと {SOURCE_NAME} を {target} に置いた（{commit[:12]}）")
     return 0
+
+
+def source_problems(head: dict[str, str], files: dict[str, str], folder: Path) -> list[str]:
+    """SOURCE そのものの検査。載っているべきファイルが載っていること、commit と repository の形"""
+    out = []
+    if head.get("repository") != REPO_URL:
+        out.append(f"repository が {REPO_URL} ではない（{head.get('repository')!r}）")
+    if COMMIT_RE.fullmatch(head.get("commit", "")) is None:
+        out.append(f"commit が 40 桁の 16 進数ではない（{head.get('commit')!r}）")
+    if head.get("path") != "landing":
+        out.append(f"path が landing ではない（{head.get('path')!r}）")
+    needed = list(REQUIRED)
+    try:
+        data = json.loads((folder / "series.json").read_text(encoding="utf-8"))
+        needed += [i["mark"] for i in data["items"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        out.append("series.json が読めず、必要な印を求められない")
+    for name in needed:
+        if name not in files:
+            out.append(f"{name}: SOURCE に載っていない（載せるのが必須）")
+    return out
 
 
 def verify(folder: Path) -> int:
@@ -86,7 +117,7 @@ def verify(folder: Path) -> int:
         print(f"{src} が無い")
         return 1
     head, files = parse_source(src.read_text(encoding="utf-8"))
-    problems = []
+    problems = source_problems(head, files, folder)
     for name, want in files.items():
         p = folder / name
         if not p.exists():
@@ -103,6 +134,9 @@ def verify(folder: Path) -> int:
 
 
 def stale(folder: Path) -> int:
+    if not (folder / SOURCE_NAME).exists():
+        print(f"NG {folder / SOURCE_NAME} が無い")
+        return 1
     head, files = parse_source((folder / SOURCE_NAME).read_text(encoding="utf-8"))
     now = {f: sha256(HERE / f) for f in copy_files()}
     problems = [f"{n}: 元と違う" for n in sorted(files.keys() & now.keys()) if files[n] != now[n]]
