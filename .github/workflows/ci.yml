@@ -165,6 +165,25 @@ jobs:
         with:
           fail-on-severity: high
 
+  # 紹介ページのシリーズの欄の元 (landing/) の検査。一覧の説明の長さと文字、印の有無、文字の色の
+  # コントラスト比と、sync.py の試験。標準ライブラリだけの Python で動き、依存は入れない。
+  landing:
+    name: Landing (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the series list
+        run: python3 landing/series.py --check
+
+      - name: Tests
+        run: python3 -m unittest discover -s landing
+
   # ブランチの保護のための、ただ 1 つの必須の検査。
   ci-success:
     name: CI success
@@ -175,6 +194,7 @@ jobs:
       - dependencies
       - secrets
       - workflows
+      - landing
       - dependency-review
     runs-on: ubuntu-latest
     timeout-minutes: 5
