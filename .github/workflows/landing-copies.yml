@@ -1,0 +1,28 @@
+name: Landing copies
+
+# landing/ の写しを持つ各リポジトリの main が、いまの元と同じかを、週に 1 回と手動で確かめる。
+# 公開リポジトリのファイルを認証なしで読むだけなので、権限は contents: read だけにする。
+# 調べるリポジトリの一覧は tools/check_landing_copies.py の REPOS にある。
+on:
+  schedule:
+    # 毎週日曜の 21:17 UTC（月曜の 6:17 JST）。
+    - cron: '17 21 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  copies:
+    name: Copies are current
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare the copies with landing/
+        run: python3 tools/check_landing_copies.py

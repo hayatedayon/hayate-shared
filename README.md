@@ -13,6 +13,7 @@ hayate-calibre は Calibre のライブラリにある `metadata.db` から本�
 hayate-opds は渡された OPDS の目録（1.x の Atom と 2.0 の JSON）を、通信せずに読み取ります。
 どちらも Hayate Kumihan のコミット 6183479 から写したもので、hayate-calibre は `crates/kumihan/src/calibre.rs` を、hayate-opds は `export.rs` の OPDS の部分と、`epub.rs` と `formats.rs` の一部を元にしています。
 クレートのほかに、Hayate シリーズの紹介ページに載せるシリーズの欄の元を `landing/` に置いていて、使い方は [landing/README.md](landing/README.md) にあります。
+`landing/` の写しが各リポジトリで古くなっていないかは、ワークフロー「Landing copies」が週に 1 回確かめます。
 
 ## 開発
 
