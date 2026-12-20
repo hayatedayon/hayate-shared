@@ -184,6 +184,9 @@ jobs:
       - name: Tests
         run: python3 -m unittest discover -s landing
 
+      - name: Tests of the copy check
+        run: python3 -m unittest discover -s tools
+
   # ブランチの保護のための、ただ 1 つの必須の検査。
   ci-success:
     name: CI success
