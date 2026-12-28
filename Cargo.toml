@@ -12,4 +12,4 @@ rust-version = "1.96"
 
 [workspace.dependencies]
 # Hayate Kumihan と同じ版。OPDS 1.x（Atom）の解析に使う。
-quick-xml = "0.42"
+quick-xml = "0.43"
